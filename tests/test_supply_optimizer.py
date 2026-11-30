@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+from oemof import solph
 
 from task_queue.supply_optimizer import EnergySystemOptimizer, optimize_energy_system
 
@@ -186,6 +187,50 @@ def test_optimize_energy_system_serializes_oemof_result_shape(
     assert list(result) == ["pv__electricity_dc"]
     assert isinstance(result["pv__electricity_dc"]["scalars"], str)
     assert result["pv__electricity_dc"]["sequences"] == [0.0, 1.0]
+
+
+def test_design_mode_scales_epc_to_simulated_period(
+    monkeypatch: pytest.MonkeyPatch,
+    supply_opt_json: dict[str, Any],
+) -> None:
+    """A full-year `epc` is an annualized (per-year) cost. Simulating only a few
+    days must not charge that full annuity against a few days of operating cost:
+    `epc` has to be scaled down proportionally to the simulated period length.
+    """
+    supply_opt_json = copy.deepcopy(supply_opt_json)
+    design = supply_opt_json["energy_system_design"]
+    design["pv"]["settings"]["design"] = True
+    design["pv"]["parameters"]["epc"] = 900.0
+
+    n_days = 2
+    supply_opt_json["sequences"]["index"]["n_days"] = n_days
+    supply_opt_json["sequences"]["demand"] = [3.0] * 24 * n_days
+    supply_opt_json["sequences"]["solar_potential"] = (
+        [0.0] * 6 + [0.2, 0.5, 0.8, 1.0, 0.7, 0.4] + [0.0] * 12
+    ) * n_days
+
+    captured_ep_costs: list[float] = []
+    original_investment = solph.Investment
+
+    def spy_investment(*args: Any, **kwargs: Any) -> solph.Investment:
+        captured_ep_costs.append(kwargs.get("ep_costs"))
+        return original_investment(*args, **kwargs)
+
+    class _StopBeforeSolve(Exception):
+        pass
+
+    def fake_solve(self: solph.Model, *args: Any, **kwargs: Any) -> None:
+        raise _StopBeforeSolve
+
+    monkeypatch.setattr(solph, "Investment", spy_investment)
+    monkeypatch.setattr(solph.Model, "solve", fake_solve)
+
+    optimizer = EnergySystemOptimizer(supply_opt_json)
+    with pytest.raises(_StopBeforeSolve):
+        optimizer.optimize()
+
+    expected_epc = 900.0 * (n_days / 365)
+    assert captured_ep_costs == pytest.approx([expected_epc])
 
 
 @pytest.mark.integration

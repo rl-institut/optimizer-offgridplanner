@@ -110,6 +110,9 @@ class EnergySystemOptimizer:
         start_datetime = datetime.strptime(index_params["start_date"], "%Y-%m-%dT%H:%M:%S")
         freq = index_params["freq"]
         n_days = index_params["n_days"]
+        self.n_days = n_days
+        # scale epc for n_days < 365 (to avoid weighing full year capex against lower operational costs)
+        self.epc_scale_factor = n_days / 365
         self.dt_index = pd.date_range(
             start_datetime,
             start_datetime + pd.to_timedelta(n_days, unit="D"),
@@ -125,7 +128,7 @@ class EnergySystemOptimizer:
         self.infeasible = False
         self.energy_system_design = energy_system_design
 
-    def optimize(self):  # noqa: C901,PLR0912,PLR0915 TODO refactor function / build system through tabular instead
+    def optimize(self):
         # define an empty dictionary for all epc values
         start_execution_time = time.monotonic()
 
@@ -151,7 +154,7 @@ class EnergySystemOptimizer:
                             fix=self.solar_potential / self.solar_potential_peak,
                             nominal_value=None,
                             investment=solph.Investment(
-                                ep_costs=self.pv["parameters"]["epc"],
+                                ep_costs=self.pv["parameters"]["epc"] * self.epc_scale_factor,
                             ),
                             variable_costs=0,
                         ),
@@ -204,7 +207,8 @@ class EnergySystemOptimizer:
                                 max=1,
                                 nonconvex=solph.NonConvex(),
                                 investment=solph.Investment(
-                                    ep_costs=self.diesel_genset["parameters"]["epc"],
+                                    ep_costs=self.diesel_genset["parameters"]["epc"]
+                                    * self.epc_scale_factor,
                                 ),
                             ),
                         },
@@ -223,7 +227,8 @@ class EnergySystemOptimizer:
                                     "variable_cost"
                                 ],
                                 investment=solph.Investment(
-                                    ep_costs=self.diesel_genset["parameters"]["epc"],
+                                    ep_costs=self.diesel_genset["parameters"]["epc"]
+                                    * self.epc_scale_factor,
                                 ),
                             ),
                         },
@@ -268,7 +273,8 @@ class EnergySystemOptimizer:
                             bus_in: solph.Flow(
                                 nominal_value=None,
                                 investment=solph.Investment(
-                                    ep_costs=transformer_dict["parameters"]["epc"],
+                                    ep_costs=transformer_dict["parameters"]["epc"]
+                                    * self.epc_scale_factor,
                                 ),
                                 variable_costs=0,
                             ),
@@ -317,7 +323,7 @@ class EnergySystemOptimizer:
                         label=label,
                         nominal_storage_capacity=None,
                         investment=solph.Investment(
-                            ep_costs=storage_dict["parameters"]["epc"],
+                            ep_costs=storage_dict["parameters"]["epc"] * self.epc_scale_factor,
                         ),
                         inputs={bus_in: solph.Flow(variable_costs=0)},
                         outputs={bus_out: solph.Flow(investment=solph.Investment(ep_costs=0))},
