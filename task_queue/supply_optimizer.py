@@ -331,8 +331,8 @@ class EnergySystemOptimizer:
                         min_storage_level=storage_dict["parameters"]["soc_min"],
                         max_storage_level=storage_dict["parameters"]["soc_max"],
                         balanced=False,
-                        inflow_conversion_factor=storage_dict["parameters"]["efficiency"],
-                        outflow_conversion_factor=storage_dict["parameters"]["efficiency"],
+                        inflow_conversion_factor=np.sqrt(storage_dict["parameters"]["efficiency"]),
+                        outflow_conversion_factor=np.sqrt(storage_dict["parameters"]["efficiency"]),
                         invest_relation_input_capacity=storage_dict["parameters"]["c_rate_in"],
                         invest_relation_output_capacity=storage_dict["parameters"][
                             "c_rate_out"
@@ -349,8 +349,8 @@ class EnergySystemOptimizer:
                         min_storage_level=storage_dict["parameters"]["soc_min"],
                         max_storage_level=storage_dict["parameters"]["soc_max"],
                         balanced=True,
-                        inflow_conversion_factor=storage_dict["parameters"]["efficiency"],
-                        outflow_conversion_factor=storage_dict["parameters"]["efficiency"],
+                        inflow_conversion_factor=np.sqrt(storage_dict["parameters"]["efficiency"]),
+                        outflow_conversion_factor=np.sqrt(storage_dict["parameters"]["efficiency"]),
                         invest_relation_input_capacity=storage_dict["parameters"]["c_rate_in"],
                         invest_relation_output_capacity=storage_dict["parameters"][
                             "c_rate_out"
