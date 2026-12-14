@@ -77,14 +77,13 @@ functionalities:
 """
 
 import copy
-import json
 import logging
 import math
 import time
-import utm
 
 import numpy as np
 import pandas as pd
+import utm
 from k_means_constrained import KMeansConstrained
 from pyproj import Proj
 from scipy.sparse import lil_matrix
@@ -142,7 +141,8 @@ class GridOptimizer:
         )
         self._utm_zone = utm_zone[2]
         self.grid_design_dict = self.grid_opt_json["grid_design"]
-        self.yearly_demand = self.grid_opt_json["yearly_demand"]
+        self.n_days = self.grid_opt_json["n_days"] if "n_days" in self.grid_opt_json else 365
+        self.yearly_demand = self.grid_opt_json["yearly_demand"] * 365 / self.n_days
         self.nodes_df, self.power_house = self._query_nodes()
         self.links = pd.DataFrame(
             {
