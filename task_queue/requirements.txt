@@ -1,5 +1,6 @@
 celery
 flower
+packaging
 redis
 python-multipart
 pandas==2.3.3
